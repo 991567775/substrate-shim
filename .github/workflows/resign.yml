@@ -1,0 +1,21 @@
+name: resign dylib
+on:
+  workflow_dispatch:
+jobs:
+  resign:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ad-hoc codesign
+        run: |
+          for f in PeakWatch_3.4.0_*_待签名.dylib; do
+            out="${f/_待签名/}"
+            cp "$f" "$out"
+            codesign -f -s - "$out"
+          done
+          ls -la PeakWatch_3.4.0_*.dylib
+          codesign -dv --verbose=2 PeakWatch_3.4.0_保守.dylib || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resigned-dylibs
+          path: PeakWatch_3.4.0_*.dylib
