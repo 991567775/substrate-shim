@@ -1,0 +1,37 @@
+name: diag and resign
+on:
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile blank control dylib
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -dynamiclib -arch arm64 -isysroot "$SDK" \
+            -miphoneos-version-min=12.0 \
+            -o diag_blank.dylib diag_blank.c \
+            -install_name @executable_path/diag_blank.dylib
+          codesign -f -s - diag_blank.dylib
+      - name: Ad-hoc resign diagnostic variants
+        run: |
+          for base in PeakWatch_3.4.0_nodeps PeakWatch_3.4.0_noinit; do
+            cp "${base}_unsigned.dylib" "${base}.dylib"
+            codesign -f -s - "${base}.dylib"
+          done
+      - name: Verify
+        run: |
+          for f in diag_blank.dylib PeakWatch_3.4.0_nodeps.dylib PeakWatch_3.4.0_noinit.dylib; do
+            echo "=== $f ==="
+            codesign -dv --verbose=2 "$f" 2>&1 | head -8
+            otool -L "$f" | head -20
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diag-dylibs
+          path: |
+            diag_blank.dylib
+            PeakWatch_3.4.0_nodeps.dylib
+            PeakWatch_3.4.0_noinit.dylib
+          retention-days: 30
