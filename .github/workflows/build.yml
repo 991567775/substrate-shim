@@ -1,4 +1,4 @@
-name: Build libsubstrate shim (arm64)
+name: Build and sign PeakWatch dylibs
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
       - name: Install ldid
         run: brew install ldid
 
-      - name: Compile arm64 dylib
+      - name: Compile arm64 libsubstrate shim
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           clang -dynamiclib \
@@ -31,19 +31,38 @@ jobs:
             libsubstrate.c \
             -framework Foundation \
             -install_name @executable_path/libsubstrate.dylib
+          ldid -S libsubstrate.dylib
 
-      - name: Ad-hoc sign
-        run: ldid -S libsubstrate.dylib
+      - name: Re-sign patched PeakWatch dylibs
+        run: |
+          for f in PeakWatch_v2a_unsigned.dylib PeakWatch_v2b_unsigned.dylib; do
+            if [ -f "$f" ]; then
+              out="${f%_unsigned.dylib}.dylib"
+              cp "$f" "$out"
+              ldid -S "$out"
+              echo "Signed: $out"
+            fi
+          done
 
       - name: Verify
         run: |
-          file libsubstrate.dylib
-          otool -L libsubstrate.dylib
-          ls -la libsubstrate.dylib
+          for f in PeakWatch_v2a.dylib PeakWatch_v2b.dylib libsubstrate.dylib; do
+            if [ -f "$f" ]; then
+              echo "=== $f ==="
+              file "$f"
+              codesign -dv --verbose=2 "$f" 2>&1 | head -12
+              otool -L "$f" | head -20
+              ls -la "$f"
+            fi
+          done
 
-      - name: Upload artifact
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: libsubstrate-arm64
-          path: libsubstrate.dylib
+          name: peakwatch-fixed
+          path: |
+            PeakWatch_v2a.dylib
+            PeakWatch_v2b.dylib
+            libsubstrate.dylib
+          if-no-files-found: warn
           retention-days: 30
