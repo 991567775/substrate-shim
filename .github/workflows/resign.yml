@@ -8,13 +8,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: ad-hoc codesign
         run: |
-          for f in PeakWatch_3.4.0_*_待签名.dylib; do
-            out="${f/_待签名/}"
+          for f in *_unsigned.dylib; do
+            out="${f/_unsigned/}"
             cp "$f" "$out"
             codesign -f -s - "$out"
           done
           ls -la PeakWatch_3.4.0_*.dylib
-          codesign -dv --verbose=2 PeakWatch_3.4.0_保守.dylib || true
+          codesign -dv --verbose=2 PeakWatch_3.4.0_conservative.dylib || true
       - uses: actions/upload-artifact@v4
         with:
           name: resigned-dylibs
